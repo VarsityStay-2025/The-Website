@@ -1,5 +1,6 @@
 import './style.css';
 import { createClient } from '@supabase/supabase-js';
+const authReturn=location.hash+location.search; // captured before supabase-js cleans the URL
 const url=import.meta.env.VITE_SUPABASE_URL, key=import.meta.env.VITE_SUPABASE_ANON_KEY;
 const configured=!!(url&&key&&!url.includes('YOUR_PROJECT')&&!key.includes('YOUR_'));
 const db=configured?createClient(url,key):null;
@@ -368,7 +369,7 @@ document.addEventListener('submit', async e => {
           email,
           password: f.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/#dashboard`,
+            emailRedirectTo: `${window.location.origin}/`,
             data: {
               full_name: String(f.full_name || '').trim(),
               role: f.role === 'landlord' ? 'landlord' : 'student'
@@ -570,7 +571,18 @@ async function initSession() {
   state.profile = data;
 }
 async function fetchPublic(){if(!db)return;const [p,u,a,r]=await Promise.all([db.from('properties').select('*,property_images(url)').eq('status','published').order('created_at',{ascending:false}),db.from('universities').select('*').eq('active',true).order('name'),db.from('advertisements').select('*').eq('status','active').lte('starts_on',new Date().toISOString().slice(0,10)).gte('ends_on',new Date().toISOString().slice(0,10)).order('priority',{ascending:false}),db.from('student_reviews').select('property_name,area,rating,sentiment,body,anonymous').eq('status','published').order('created_at',{ascending:false}).limit(10)]);state.properties=(p.data||[]).map(x=>({...x,images:(x.property_images||[]).map(i=>i.url)}));if(u.error)console.error('VarsityStay university directory:',u.error);state.universities=u.data||[];state.adverts=a.data||[];state.reviews=r.data||[];}
-(async()=>{await Promise.all([initSession(),fetchPublic()]);state.page=location.hash.slice(1)||'home';if(state.page==='admin'&&state.profile?.role!=='admin')state.page='home';paint()})();
+(async()=>{await Promise.all([initSession(),fetchPublic()]);
+  const fromEmailLink=/access_token=|type=signup|type=recovery|[?&]code=|error_code=|error=/.test(authReturn);
+  let requested=fromEmailLink?'':location.hash.slice(1);
+  if(fromEmailLink){
+    if(state.user){requested='dashboard';notify('Email verified. You are now signed in.');}
+    else{requested='home';notify('That verification link has expired or was already used. Please log in, or sign up again.','err');}
+    history.replaceState(null,'',location.pathname+(requested==='dashboard'?'#dashboard':''));
+  }
+  state.page=requested||'home';
+  if(state.page==='admin'&&state.profile?.role!=='admin')state.page='home';
+  paint();
+})();
 
 document.addEventListener("submit", function (event) {
   if (event.target.id !== "varsity-contact-form") {
