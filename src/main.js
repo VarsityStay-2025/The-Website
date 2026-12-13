@@ -431,10 +431,10 @@ for (const [index, file] of files.entries()) {
   const filename = file.name.replace(/[^\w.-]/g, '_');
 
   const path =
-    `${listing.id}/${state.user.id}/${crypto.randomUUID()}-${filename}`;
+    `${state.user.id}/${listing.id}/${crypto.randomUUID()}-${filename}`;
 
   const { error: uploadError } = await db.storage
-    .from('property-photos')
+    .from('property-images')
     .upload(path, file, {
       upsert: false,
       contentType: file.type
@@ -447,7 +447,7 @@ for (const [index, file] of files.entries()) {
   }
 
   const { data: publicData } = db.storage
-    .from('property-photos')
+    .from('property-images')
     .getPublicUrl(path);
 
   const { error: imageError } = await db
@@ -527,7 +527,7 @@ async function deletePropertyPhoto(button){
   const photoId=button.dataset.deletePhoto,propertyId=button.dataset.propertyId;
   const {data:photo,error:readErr}=await db.from('property_images').select('id,path,property_id').eq('id',photoId).eq('property_id',propertyId).single();
   if(readErr)throw readErr;
-  const {error:storageErr}=await db.storage.from('property-photos').remove([photo.path]);
+  const {error:storageErr}=await db.storage.from('property-images').remove([photo.path]);
   if(storageErr)throw storageErr;
   const {error:rowErr}=await db.from('property_images').delete().eq('id',photo.id);
   if(rowErr)throw new Error('Storage object deleted, but metadata cleanup failed: '+rowErr.message);
